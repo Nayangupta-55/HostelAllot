@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer utilities {
+  .animate-pulse-slow {
+    animation: pulse 8s infinite;
+  }
+
+  .animate-ping-slow {
+    animation: ping 10s infinite;
+  }
+}
