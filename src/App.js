@@ -12,7 +12,8 @@ import Rooms from "./components/Rooms";
 import Students from "./components/Students"; 
 import Bookings from "./components/Bookings";
 import ProfilePage from "./components/ProfilePage";
-import UserPanel from "./components/userPanel";
+import UserPanel from "./components/userPanel";   // ✅ Capitalized
+import HostelDetails from "./components/HostelDetails";
 
 function App() {
   useEffect(() => {
@@ -34,7 +35,7 @@ function App() {
             element={
               <>
                 <HeroSection />
-                <UserPanel />
+                <UserPanel />   {/* ✅ Capitalized */}
                 <Feature />
                 <Footer />
               </>
@@ -61,10 +62,12 @@ function App() {
 
           {/* Other Pages */}
           <Route path="/rooms" element={<Rooms />} />
-          <Route path="/students" element={<Students />} />
+          <Route path="/students" element={   <Students />} />
           <Route path="/bookings" element={<Bookings />} />
           <Route path="/profile/:userId" element={<ProfilePage />} />
 
+          {/* ✅ Corrected hostel details route */}
+          <Route path="/hostel/:id" element={<HostelDetails />} />
         </Routes>
       </div>
     </Router>

@@ -24,32 +24,57 @@ export default function WardenDashboard() {
   const [activeSection, setActiveSection] = useState("Dashboard");
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [bookings, setBookings] = useState([]);
 
-  // ✅ Fetch warden info
+  // ✅ Fetch warden info and profile
   useEffect(() => {
     if (!id) return;
-    fetch(`http://localhost:5000/api/users/${id}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          setWarden(data.user);
-        }
-      })
-      .catch((err) => console.error("Error fetching warden:", err));
 
-    // ✅ Fetch warden profile details
-    fetch(`http://localhost:5000/api/userdetails/${id}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) setProfile(data.details);
-        setLoading(false);
+    Promise.all([
+      fetch(`http://localhost:5000/api/users/${id}`).then((res) => res.json()),
+      fetch(`http://localhost:5000/api/userdetails/${id}`).then((res) => res.json()),
+    ])
+      .then(([userData, profileData]) => {
+        if (userData.success) setWarden(userData.user);
+        if (profileData.success) setProfile(profileData.details);
       })
-      .catch((err) => {
-        console.error("Error fetching profile:", err);
-        setLoading(false);
-      });
+      .catch((err) => console.error("Error fetching warden/profile:", err))
+      .finally(() => setLoading(false));
   }, [id]);
 
+  // ✅ Fetch all bookings
+  useEffect(() => {
+    fetch("http://localhost:5000/api/bookings")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) setBookings(data.bookings);
+      })
+      .catch((err) => console.error("Error fetching bookings:", err));
+  }, []);
+
+  // ✅ Update booking status
+  const updateStatus = async (bookingId, status) => {
+    try {
+      const res = await fetch(
+        `http://localhost:5000/api/bookings/${bookingId}/status`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        }
+      );
+      const data = await res.json();
+      if (data.success) {
+        setBookings((prev) =>
+          prev.map((b) => (b._id === bookingId ? { ...b, status } : b))
+        );
+      }
+    } catch (err) {
+      console.error("Error updating booking:", err);
+    }
+  };
+
+  // ✅ Rent Collection Pie Data
   const pieData = {
     labels: ["Paid", "Unpaid"],
     datasets: [
@@ -61,6 +86,16 @@ export default function WardenDashboard() {
     ],
   };
 
+  // 🧭 Sidebar menu
+  const menuItems = [
+    { label: "Dashboard", icon: FaHome },
+    { label: "Rooms", icon: FaList },
+    { label: "Add PG", icon: FaPlus },
+    { label: "Applications", icon: FaMoneyBill },
+    { label: "Messages", icon: FaEnvelope },
+    { label: "Profile", icon: FaUserCircle },
+  ];
+
   return (
     <div className="flex min-h-screen">
       {/* Sidebar */}
@@ -69,34 +104,26 @@ export default function WardenDashboard() {
           <h2 className="text-2xl font-bold p-6">
             {warden ? `Hi, ${warden.name}` : "Warden Panel"}
           </h2>
-         <nav className="space-y-1">
-  {[
-    { label: "Dashboard", icon: FaHome },
-    { label: "Rooms", icon: FaList },
-    { label: "Add PG", icon: FaPlus },
-    { label: "Applications", icon: FaMoneyBill },
-    { label: "Messages", icon: FaEnvelope },
-    { label: "Profile", icon: FaUserCircle },
-  ].map((item, i) => (
-    <div
-      key={i}
-      className={`px-6 py-3 flex items-center gap-3 cursor-pointer hover:bg-green-700 ${
-        activeSection === item.label ? "bg-green-700" : ""
-      }`}
-      onClick={() => {
-        if (item.label === "Profile") {
-          navigate(`/profile/${id}`); // 👈 redirect to ProfilePage
-        } else {
-          setActiveSection(item.label);
-        }
-      }}
-    >
-      <item.icon />
-      {item.label}
-    </div>
-  ))}
-</nav>
-
+          <nav className="space-y-1">
+            {menuItems.map((item, i) => (
+              <div
+                key={i}
+                className={`px-6 py-3 flex items-center gap-3 cursor-pointer hover:bg-green-700 ${
+                  activeSection === item.label ? "bg-green-700" : ""
+                }`}
+                onClick={() => {
+                  if (item.label === "Profile") {
+                    navigate(`/profile/${id}`);
+                  } else {
+                    setActiveSection(item.label);
+                  }
+                }}
+              >
+                <item.icon />
+                {item.label}
+              </div>
+            ))}
+          </nav>
         </div>
 
         {/* Logout */}
@@ -124,7 +151,7 @@ export default function WardenDashboard() {
                 { title: "Occupied Rooms", value: 38, icon: <FaUsers /> },
                 {
                   title: "Revenue (This Month)",
-                  value: "₹1,25 L",
+                  value: "₹1.25 L",
                   icon: <FaRupeeSign />,
                 },
                 { title: "Total Bookings", value: 112, icon: <FaClipboardList /> },
@@ -146,28 +173,53 @@ export default function WardenDashboard() {
 
             {/* Second Row */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
-              {/* Recent Bookings */}
+              {/* ✅ Recent Bookings */}
               <div className="bg-white border rounded-lg p-4 shadow">
                 <h2 className="text-lg font-semibold mb-4">Recent Bookings</h2>
                 <table className="w-full text-sm">
                   <thead className="text-green-700 border-b">
                     <tr>
-                      <th className="text-left pb-2">Student Name</th>
-                      <th className="text-left">PG Name</th>
-                      <th className="text-left">Room No.</th>
+                      <th className="text-left pb-2">Name</th>
+                      <th className="text-left">Phone</th>
+                      <th className="text-left">Date</th>
+                      <th className="text-left">Status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr className="border-t">
-                      <td className="py-2">Arjun Verma</td>
-                      <td>Green Residency</td>
-                      <td>101</td>
-                    </tr>
-                    <tr className="border-t">
-                      <td className="py-2">Nisha Agarwal</td>
-                      <td>Lakeview PG</td>
-                      <td>202</td>
-                    </tr>
+                    {bookings.length > 0 ? (
+                      bookings
+                        .slice(-5)
+                        .reverse()
+                        .map((b, i) => (
+                          <tr key={i} className="border-t">
+                            <td className="py-2">{b.name}</td>
+                            <td>{b.phone}</td>
+                            <td>{new Date(b.createdAt).toLocaleDateString()}</td>
+                            <td>
+                              <select
+                                value={b.status}
+                                onChange={(e) =>
+                                  updateStatus(b._id, e.target.value)
+                                }
+                                className="border rounded px-2 py-1"
+                              >
+                                <option value="pending">Pending</option>
+                                <option value="approved">Approved</option>
+                                <option value="rejected">Rejected</option>
+                              </select>
+                            </td>
+                          </tr>
+                        ))
+                    ) : (
+                      <tr>
+                        <td
+                          colSpan="4"
+                          className="text-center py-3 text-gray-500"
+                        >
+                          No bookings yet.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -257,7 +309,6 @@ export default function WardenDashboard() {
             </div>
           </>
         )}
-
       </main>
     </div>
   );
